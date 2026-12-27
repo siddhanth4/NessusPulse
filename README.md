@@ -4,6 +4,8 @@
 
 Nessus Essentials restricts built-in Export and Report features in its UI. NessusPulse solves that workflow by ingesting real scan data (including exact per-plugin descriptions, CVSS vectors, CVEs, and scanner outputs), separating every imported scan file cleanly, generating OS-specific remediation playbooks and downloadable patch scripts, verifying fixes across re-scans, and exporting standard vulnerability reports in multiple formats — all inside an **ephemeral in-memory session** that clears automatically when the server stops.
 
+<img width="1916" height="971" alt="image" src="https://github.com/user-attachments/assets/c9a91ecc-a324-41bb-a8cf-c0538c0b8d4e" />
+
 > Looking for installation instructions and step-by-step Nessus data extraction guides (Browser DevTools & Python Live Watcher)? See **[SETUP_AND_NESSUS_GUIDE.md](./SETUP_AND_NESSUS_GUIDE.md)**.
 
 ---
@@ -15,12 +17,10 @@ Nessus Essentials restricts built-in Export and Report features in its UI. Nessu
 3. [Project Structure](#project-structure)
 4. [Application Routes & Pages](#application-routes--pages)
 5. [Core Features & Functionality](#core-features--functionality)
-   - [In-Memory Ephemeral Session Storage](#in-memory-ephemeral-session-storage)
    - [Remediation Hub (`/`)](#remediation-hub-)
    - [Patch Studio (`/patch-studio`)](#patch-studio-patch-studio)
    - [Scan Diff Verification (`/scan-diff`)](#scan-diff-verification-scan-diff)
    - [All Findings Explorer (`/vulnerabilities`)](#all-findings-explorer-vulnerabilities)
-   - [Finding Detail Drawer](#finding-detail-drawer)
    - [Kali & Import Hub (`/connect/bridge` & `/connect/hosts`)](#kali--import-hub-connectbridge--connecthosts)
    - [Standard Report Builder & Multi-Format Export](#standard-report-builder--multi-format-export)
 6. [Backend API Reference](#backend-api-reference)
@@ -142,30 +142,17 @@ Unknown routes safely redirect to `/`.
 
 ## Core Features & Functionality
 
-### In-Memory Ephemeral Session Storage
-
-- On every server start, NessusPulse initializes an **empty in-memory store** (`scans: []`, `findings: []`, `timeline: []`).
-- Nothing is written to disk — no database, no JSON cache, and no persistent log files.
-- Data exists **only while the server process is running**, populated via:
-  - Importing a scan file (`.json`, `.nessus`, `.xml`, `.csv`, `.tsv`, `.txt`)
-  - Streaming live results from Kali Linux via `nessus_bridge.py`
-  - Optional manual sample lab load (`Load Sample Lab` on the empty Remediation Hub) or **Send Live Test Event**
-- Stopping the server (`SIGINT` / `SIGTERM`) or clicking **Clear Session** in the sidebar immediately wipes all scans, findings, playbooks, and recent ingest events across all connected clients.
-
 ### Remediation Hub (`/`)
 
-- **Empty-State Onboarding:** When no data is loaded yet, displays quick actions to jump to **Kali & Import** or load an optional in-memory VMware lab sample scan.
-- **Imported Scan Files Selector:** Filter dashboard KPIs, charts, and queues to **All Files** or any single imported scan file.
-- **Breakdown by Exported Scan File Table:** Displays each imported scan file side-by-side with its finding counts by severity (`Critical`, `High`, `Medium`, `Low`, `Info`), open/resolved status, and quick filtering so separate exports never blend together.
-- **Risk Reduction Projection Chart:** Recharts visualization tracking how resolving Critical and High findings lowers aggregate CVSS exposure.
-- **Immediate Remediation Queue:** Prioritizes Critical & High findings **strictly grouped by source scan file**, with one-click navigation into the **Finding Detail Drawer** or **Patch Studio**.
-- **Auto-Redirect on Import:** Completing a file import automatically refreshes state, scrolls to top, and redirects straight to `/`.
+- Provides a centralized dashboard with scan-wise vulnerability breakdowns and severity statistics.
+- Visualizes risk reduction through CVSS-based charts and tracks open/resolved findings.
+- Prioritizes Critical and High vulnerabilities in a scan-wise remediation queue.
+<img width="1916" height="971" alt="image" src="https://github.com/user-attachments/assets/389854f2-533b-4105-a013-a9f7bdcd5091" />
 
 ### Patch Studio (`/patch-studio`)
 
 Focused on **Critical** and **High** findings, transforming scan detections into actionable remediation:
 
-- **Priority Queue & Scan Filter:** Filter open/resolved Critical & High findings by scan file and select up to **6 findings** for batch script bundling.
 - **Target OS Selection:** Generates commands specifically for:
   - `Ubuntu / Debian Linux`
   - `Kali Linux / Lab VM`
@@ -177,12 +164,17 @@ Focused on **Critical** and **High** findings, transforming scan detections into
     - **10 targeted rules:** MS17-010/EternalBlue/SMBv1, SMB Signing, BlueKeep/RDP (3389/NLA), OpenSSH/regreSSHion/CBC ciphers, Log4j/Log4Shell, vsftpd 2.3.4 backdoor, legacy inetd services (`rsh`/`rlogin`/`rexec`/`telnet`), Databases (`MySQL`/`MariaDB`/`Redis`/`PostgreSQL`), TLS 1.0/1.1 & self-signed SSL certificates, and Web servers (`Apache`/`PHP`/`Tomcat`/`HTTP TRACE`/`CGI`).
     - **1 generic fallback template:** Automatically kicks in for any plugin outside those 10 rules, filling in that finding's synopsis, port/protocol, CVSS score, and Nessus solution hint with safe OS updates, firewall rules, service lookups, `nmap` re-checks, and rollback guidance.
   - **AI Remediation** *(Optional — server-side Gemini API)*: Uses `@google/genai` with `GEMINI_API_KEY` on the server to produce custom, plugin-specific defensive remediation playbooks tailored directly to the finding's CVE, description, solution hint, and raw plugin output. Never silently falls back on error — clearly surfaces missing/invalid key or quota messages.
-- **Playbook Source Label:** Each generated playbook explicitly shows whether it came from **Built-In Engine** or **AI Remediation**.
+    
+  ![Patch Steps and Remediation Playbook](https://github.com/user-attachments/assets/8b8a15ca-29a6-43b3-a7b0-caa9411e27d0)
+  
 - **4-Tab Interactive Workspace:**
-  1. **Patch Steps:** Checkable step-by-step instructions with root/Admin indicators, one-click command copy, and server-synced completion progress.
-  2. **Auto Script:** Downloadable `.sh` (Bash) or `.ps1` (PowerShell) defensive script with backup directory creation and snapshot warning.
-  3. **Verify Fix:** Validation commands and expected results to prove the vulnerability is patched.
-  4. **Rollback:** Step-by-step recovery guidance if a patched service fails to start.
+  1. **Patch Steps:** Checkable remediation instructions with root/Admin privilege indicators, one-click command copying, and synchronized completion progress.
+  2. **Auto Script:** Generates downloadable defensive Bash (`.sh`) or PowerShell (`.ps1`) scripts with backup directory creation and snapshot warnings.
+  3. **Verify Fix:** Provides validation commands and expected outputs to confirm successful vulnerability remediation.
+  4. **Rollback:** Provides recovery instructions to restore previous configurations if remediation causes service issues.
+
+  ![Auto Script Generation](https://github.com/user-attachments/assets/d8adf5f2-162a-43c4-9212-c3fcce4956b7)
+  
 - **Batch Patch Bundler:** Combines up to 6 selected Critical/High findings into one combined downloadable `.sh` or `.ps1` script with per-finding headers and verification checklists.
 
 ### Scan Diff Verification (`/scan-diff`)
@@ -193,51 +185,29 @@ Focused on **Critical** and **High** findings, transforming scan detections into
   - **Still Open / Persistent** (present in both)
   - **New Findings** (newly introduced in re-scan)
 - Includes visual summary breakdown, status filter tabs, and one-click jump into **Patch Studio** for persistent or newly discovered Critical/High issues.
+<img width="1917" height="967" alt="image" src="https://github.com/user-attachments/assets/d5bb8462-33d9-4cc2-b910-7ffc7f4b4192" />
 
 ### All Findings Explorer (`/vulnerabilities`)
 
 - Search across plugin names, IDs, CVEs, hosts, services, and descriptions.
 - Filter by **Severity**, **Host**, **Status** (`Open`, `In Progress`, `Resolved`, `Accepted`), and **Source Scan File**.
 - Sortable findings view with instant **Finding Detail Drawer** inspection and direct **CSV Export** of the currently filtered rows.
-
-### Finding Detail Drawer
-
-Clicking any vulnerability across the app opens a slide-over panel displaying:
-
-- Severity, CVSS score, **CVSS Vector**, Plugin ID, and CVEs (with exploit availability notice when flagged).
-- **Interactive Remediation Status** switcher (`Open`, `In Progress`, `Resolved`, `Accepted`).
-- **Source Scan / File** label, Host IP, Hostname, Port / Protocol / Service, and Plugin Family.
-- **Exact Nessus Metadata:** Synopsis, full Technical Description (matching Nessus verbatim when imported via the updated collectors or Nessus exports), Baseline Nessus Solution Hint, and raw **Plugin Output**.
-- Quick jump button to open Critical/High findings directly in **Patch Studio**.
+<img width="1916" height="967" alt="image" src="https://github.com/user-attachments/assets/0f1ac3b6-0468-493a-a82f-3df0a34ff945" />
 
 ### Kali & Import Hub (`/connect/bridge` & `/connect/hosts`)
 
-- **Import Nessus Scan File** (`/connect/bridge`): Simple single-card importer accepting `.json`, `.nessus`, `.xml`, `.csv`, `.tsv`, and `.txt` files. Displays an editable **Scan / File Label** (auto-filled from the filename) and parsed finding count before importing — redirecting immediately to `/` upon success.
-- **Free-Tier Extraction Bridge Overview:** Explains VMware networking, token-based extraction without a paid Nessus license, and live SSE sync status. Includes the **Send Live Test Event** button (sends a *simulated* sample event to verify the dashboard's ingest & SSE pipeline — does not read Nessus directly).
-- **Ingest Endpoint & Token Credentials:** Displays the live `POST /api/ingest` URL and bearer token with one-click copy and **Rotate Token** (disabled if locked via `INGEST_TOKEN` in `.env`).
-- **Collector Scripts (Copy & Download):**
-  - **Browser DevTools (Easiest)** — downloads `extract_nessus.js`
-  - **Python Live Watcher** — downloads `nessus_bridge.py`
-- **Recent Ingest Activity:** Real-time log of the latest 15 session push/import events (deduplicated).
-- **Hosts & Scans** (`/connect/hosts`): Lists all discovered hosts with severity breakdowns and allows deleting individual scan files from the current session.
+- Imports Nessus scan files in JSON, Nessus/XML, CSV, TSV, and TXT formats.
+- Provides Browser DevTools and Python Live Watcher scripts for extracting and streaming scan data from Kali Linux.
+- Manages ingestion URLs, bearer tokens, live activity monitoring, and host-wise scan summaries.
+<img width="1907" height="941" alt="image" src="https://github.com/user-attachments/assets/a3e47c59-4d94-4be4-aaed-62b89bc23abb" />
+<img width="1897" height="966" alt="image" src="https://github.com/user-attachments/assets/17a4204f-3d38-490f-bc0c-f11f09fb850d" />
 
 ### Standard Report Builder & Multi-Format Export
 
-Accessible from the **Export Report** button in the top header on every page:
-
-- **Two Report Modes:**
-  - **Summarised Report:** Executive KPI overview, severity distribution, scan summary, and concise vulnerability tables.
-  - **Full Detailed Report:** Complete technical report containing **every** included vulnerability with full metadata, CVSS vector, CVEs, synopsis, exact technical description, risk & impact notes, scanner plugin output, Nessus remediation guidance, generated patch playbooks, verification commands, and rollback steps.
-- **Customizable Metadata & Scope:** Report title, organization/lab name, prepared-by name, classification level (`Confidential`, `Internal`, `Restricted`, `Public`), severity scope (`All Severities`, `Critical & High`, `Crit / High / Med`), and optional section toggles (Executive Summary, Risk Matrix, Scan Inventory, Playbooks, Remediation Checklist).
-- **Live In-Modal Preview** before downloading.
-- **Supported Export Formats:**
-  - **PDF** (generated directly via `jsPDF` + `jsPDF-AutoTable`)
-  - **HTML** (standalone styled document with strict XSS HTML-escaping)
-  - **Markdown (`.md`)**
-  - **Plain Text (`.txt`)**
-  - **CSV**
-  - **JSON** (full scan + finding archive)
-  - **Print** (dedicated `@media print` layout)
+- Generates Summarised and Full Detailed vulnerability assessment reports.
+- Supports customizable report metadata, severity scope, classification, and section selection with live preview.
+- Exports reports in PDF, HTML, Markdown, TXT, CSV, JSON, and Print formats.
+<img width="1902" height="961" alt="image" src="https://github.com/user-attachments/assets/1a9a330b-4b12-4610-a61a-2a6062aee8d2" />
 
 ---
 
