@@ -1,0 +1,6 @@
+{
+  "name": "NessusPulse",
+  "description": "Real-time vulnerability scan dashboard and report generator for Nessus Essentials running on Kali Linux in VMware Pro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
